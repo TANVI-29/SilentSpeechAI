@@ -3,17 +3,24 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import random
 import string
+# from predictor import predict_sign
+from rooms import rooms, create_room, room_exists, join_room, get_room
 
-from rooms import create_room, room_exists, join_room, get_room
 
 
 app = FastAPI()
 
 
 # Allow React frontend to communicate with FastAPI
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:8080"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:8080",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -79,6 +86,7 @@ def create_new_room():
         room_id = generate_room_id()
 
     create_room(room_id)
+    print("ROOM CREATED:", room_id)
 
     return {
         "success": True,
@@ -90,6 +98,8 @@ def create_new_room():
 def join_existing_room(request: JoinRoomRequest):
 
     room_id = request.room_id.upper()
+    print("JOIN REQUESTED:", room_id)
+    print("ROOMS CURRENTLY STORED:", list(rooms.keys()))
 
     if not room_exists(room_id):
         raise HTTPException(
@@ -145,6 +155,9 @@ def join_existing_room(request: JoinRoomRequest):
 @app.websocket("/ws/{room_id}")
 async def websocket_endpoint(websocket: WebSocket, room_id: str):
 
+    print("WebSocket requested for room:", room_id)
+    print("Room exists:", room_exists(room_id))
+
     if not room_exists(room_id):
         await websocket.close(code=4004)
         return
@@ -187,3 +200,94 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
     except WebSocketDisconnect:
 
         manager.disconnect(room_id, websocket)
+
+
+# from fastapi import HTTPException
+# from pydantic import BaseModel
+# from typing import List
+
+
+# class PredictionRequest(BaseModel):
+#     sequence: List[List[float]]
+
+
+# @app.post("/predict")
+# def predict(request: PredictionRequest):
+#     try:
+#         result = predict_sign(request.sequence)
+#         return result
+#     except ValueError as e:
+#         raise HTTPException(status_code=400, detail=str(e))
+#     except Exception as e:
+#         raise HTTPException(status_code=500, detail=str(e))
+
+
+
+
+
+# import cv2
+# import numpy as np
+# from fastapi import UploadFile, File
+
+# from sign_recognition import SignRecognitionPipeline
+
+# recognition_pipeline = SignRecognitionPipeline()
+
+
+# @app.post("/recognize/frame")
+# async def recognize_frame(file: UploadFile = File(...)):
+#     try:
+#         image_bytes = await file.read()
+#         image_array = np.frombuffer(image_bytes, dtype=np.uint8)
+#         frame = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
+
+#         if frame is None:
+#             raise HTTPException(
+#                 status_code=400,
+#                 detail="Invalid image frame"
+#             )
+
+#         result = recognition_pipeline.add_frame(frame)
+        
+
+#         return {
+#             "prediction": result
+#         }
+
+#     except ValueError as exc:
+#         raise HTTPException(status_code=400, detail=str(exc))
+#     except Exception as exc:
+#         raise HTTPException(status_code=500, detail=str(exc))
+
+
+
+from sign_recognition import router
+
+app.include_router(router)
+
+
+
+
+
+
+# from fastapi import HTTPException
+# from pydantic import BaseModel
+# from typing import List
+
+# from sign_recognition import SignRecognitionPipeline
+
+# recognition_pipeline = SignRecognitionPipeline()
+
+
+# class LandmarkFrameRequest(BaseModel):
+#     features: List[float]
+
+
+# @app.post("/recognize/frame")
+# def recognize_frame(request: LandmarkFrameRequest):
+#     try:
+#         result = recognition_pipeline.add_frame(request.features)
+#         return result
+
+#     except ValueError as exc:
+#         raise HTTPException(status_code=400, detail=str(exc))

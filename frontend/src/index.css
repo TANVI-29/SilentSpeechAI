@@ -317,7 +317,7 @@ a {
 .speech-section {
   width: 80%;
   min-height: 100px;
-  margin-top: 25px;
+  transform: translateY(-80px);
   padding: 20px;
 
   background: white;
@@ -332,6 +332,32 @@ a {
   margin: 0;
   font-size: 16px;
   color: #333;
+}
+
+
+.sign-prediction-section {
+  margin: 10px 0;
+  padding: 20px;
+  border-radius: 12px;
+  background: #f4f6fb;
+  text-align: center;
+}
+
+/* .sign-prediction-section h3 {
+  transform: translateY(-35px);
+} */
+
+.prediction-result {
+  transform: translateY(-70px);
+  padding: 12px;
+  border-radius: 8px;
+  background: white;
+}
+
+.prediction-result h2 {
+  transform: translateY(-5px);
+  color: #3446a8;
+  font-size: 24px;
 }
 
 
@@ -440,7 +466,7 @@ a {
   border: none;
   border-radius: 50%;
   width: 56px;
-  height: 56px;
+  height: 50px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
