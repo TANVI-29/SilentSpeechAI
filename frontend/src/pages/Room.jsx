@@ -610,7 +610,7 @@
 // }
 
 
-
+const API_URL = import.meta.env.VITE_API_URL;
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -706,7 +706,7 @@ export default function Room() {
         formData.append("file", blob, "frame.jpg");
 
         const response = await fetch(
-          "http://127.0.0.1:8000/recognize/frame",
+          `${API_URL}/recognize/frame`,
           {
             method: "POST",
             body: formData,

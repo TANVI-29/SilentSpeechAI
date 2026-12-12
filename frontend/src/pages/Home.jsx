@@ -1,3 +1,4 @@
+const API_URL = import.meta.env.VITE_API_URL;
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
@@ -14,7 +15,7 @@ export default function Home() {
 
   const handleCreateRoom = async () => {
     try {
-        const response = await fetch("http://127.0.0.1:8000/create-room", {
+        const response = await fetch(`${API_URL}/create-room`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -45,7 +46,7 @@ export default function Home() {
 
     try {
         const response = await fetch(
-            "http://127.0.0.1:8000/join-room",
+            `${API_URL}/join-room`,
             {
                 method: "POST",
                 headers: {
