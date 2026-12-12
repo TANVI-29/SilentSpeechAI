@@ -3,10 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import random
 import string
+
 # from predictor import predict_sign
 from rooms import rooms, create_room, room_exists, join_room, get_room
-
-
 
 app = FastAPI()
 
@@ -72,9 +71,7 @@ manager = ConnectionManager()
 
 @app.get("/")
 def home():
-    return {
-        "message": "SilentSpeech AI backend is running"
-    }
+    return {"message": "SilentSpeech AI backend is running"}
 
 
 @app.post("/create-room")
@@ -88,10 +85,7 @@ def create_new_room():
     create_room(room_id)
     print("ROOM CREATED:", room_id)
 
-    return {
-        "success": True,
-        "room_id": room_id
-    }
+    return {"success": True, "room_id": room_id}
 
 
 @app.post("/join-room")
@@ -102,29 +96,16 @@ def join_existing_room(request: JoinRoomRequest):
     print("ROOMS CURRENTLY STORED:", list(rooms.keys()))
 
     if not room_exists(room_id):
-        raise HTTPException(
-            status_code=404,
-            detail="Room does not exist"
-        )
+        raise HTTPException(status_code=404, detail="Room does not exist")
 
-    success = join_room(
-        room_id,
-        request.participant_id
-    )
+    success = join_room(room_id, request.participant_id)
 
     if not success:
-        raise HTTPException(
-            status_code=400,
-            detail="Room is full"
-        )
+        raise HTTPException(status_code=400, detail="Room is full")
 
     room = get_room(room_id)
 
-    return {
-        "success": True,
-        "room_id": room_id,
-        "participants": room["participants"]
-    }
+    return {"success": True, "room_id": room_id, "participants": room["participants"]}
 
 
 # @app.websocket("/ws/{room_id}")
@@ -165,37 +146,22 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
     await manager.connect(room_id, websocket)
 
     # Check whether this is the first participant
-    is_first_participant = (
-        len(manager.active_connections[room_id]) == 1
-    )
+    is_first_participant = len(manager.active_connections[room_id]) == 1
 
     # Tell this participant their role
-    await websocket.send_json({
-        "type": "room-ready",
-        "initiator": is_first_participant
-    })
+    await websocket.send_json({"type": "room-ready", "initiator": is_first_participant})
 
     # If this is the second participant,
     # notify the first participant
     if not is_first_participant:
-        await manager.broadcast(
-            room_id,
-            {
-                "type": "participant-joined"
-            },
-            websocket
-        )
+        await manager.broadcast(room_id, {"type": "participant-joined"}, websocket)
 
     try:
         while True:
 
             message = await websocket.receive_json()
 
-            await manager.broadcast(
-                room_id,
-                message,
-                websocket
-            )
+            await manager.broadcast(room_id, message, websocket)
 
     except WebSocketDisconnect:
 
@@ -222,9 +188,6 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
 #         raise HTTPException(status_code=500, detail=str(e))
 
 
-
-
-
 # import cv2
 # import numpy as np
 # from fastapi import UploadFile, File
@@ -248,7 +211,7 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
 #             )
 
 #         result = recognition_pipeline.add_frame(frame)
-        
+
 
 #         return {
 #             "prediction": result
@@ -260,14 +223,9 @@ async def websocket_endpoint(websocket: WebSocket, room_id: str):
 #         raise HTTPException(status_code=500, detail=str(exc))
 
 
-
 from sign_recognition import router
 
 app.include_router(router)
-
-
-
-
 
 
 # from fastapi import HTTPException

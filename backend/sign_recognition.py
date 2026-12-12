@@ -267,10 +267,8 @@ router = APIRouter()
 extractor = LandmarkExtractor()
 predictor = SignPredictor()
 
-# Store all frames belonging to one sign
 frame_buffer = []
 
-# Prevent simultaneous requests from corrupting state
 processing_lock = Lock()
 
 
@@ -291,31 +289,21 @@ MIN_VALID_FRAMES = 12
 
 # =====================================================
 # TEMPORAL RESAMPLING
+# SAME AS COLAB
 # =====================================================
 
 
-def temporal_resampling(sequence, target_length=SEQUENCE_LENGTH):
+def temporal_resampling(sequence, target_length=60):
 
-    sequence = np.asarray(sequence, dtype=np.float32)
+    total_frames = len(sequence)
 
-    if len(sequence) == 0:
-        raise ValueError("Cannot resample an empty sequence")
+    if total_frames == 0:
 
-    # Original and target temporal positions
-    old_indices = np.linspace(0, len(sequence) - 1, num=len(sequence))
+        raise ValueError("Empty sequence")
 
-    new_indices = np.linspace(0, len(sequence) - 1, num=target_length)
+    indices = np.linspace(0, total_frames - 1, target_length).round().astype(int)
 
-    # Interpolate each landmark feature independently
-    resampled = np.zeros((target_length, sequence.shape[1]), dtype=np.float32)
-
-    for feature_idx in range(sequence.shape[1]):
-
-        resampled[:, feature_idx] = np.interp(
-            new_indices, old_indices, sequence[:, feature_idx]
-        )
-
-    return resampled
+    return sequence[indices]
 
 
 # =====================================================
@@ -327,38 +315,45 @@ def predict_completed_sign():
 
     if len(frame_buffer) < MIN_VALID_FRAMES:
 
-        print("Not enough frames for prediction")
-
         return None
 
-    # ---------------------------------
-    # TEMPORAL RESAMPLING
-    # ---------------------------------
+    # Original collected sequence
+    sequence = np.array(frame_buffer, dtype=np.float32)
 
-    sequence = temporal_resampling(frame_buffer, target_length=SEQUENCE_LENGTH)
+    print("\n========== PREPROCESSING ==========")
 
-    print("Original sequence:", np.array(frame_buffer).shape)
-    print("Resampled sequence:", sequence.shape)
+    print("Original sequence:", sequence.shape)
 
-    # ---------------------------------
-    # NORMALIZATION
-    # ---------------------------------
-
+    # 1. NORMALIZATION
     sequence = extractor.normalize_sequence(sequence)
 
-    # ---------------------------------
-    # BI-LSTM PREDICTION
-    # ---------------------------------
+    print("Normalized sequence:", sequence.shape)
 
-    result = predictor.predict_sign(sequence)
+    # 2. TEMPORAL RESAMPLING
+    sequence = temporal_resampling(sequence, target_length=SEQUENCE_LENGTH)
+
+    print("Resampled sequence:", sequence.shape)
+
+    # 3. PREDICTION USING ALL MODELS
+    results = predictor.predict_sign(sequence)
+
+    print("\n========== LIVE PREDICTIONS ==========")
 
     print("\n========== LIVE PREDICTION ==========")
-    print("Sequence shape:", sequence.shape)
-    print("Predicted sign:", result["label"])
-    print("Confidence:", round(result["confidence"] * 100, 2), "%")
+
+    print("Predicted sign:", results["label"])
+
+    print("Confidence:", round(results["confidence"] * 100, 2), "%")
+
+    print("\nClass probabilities:")
+
+    for class_name, probability in results["probabilities"].items():
+
+        print(f"{class_name}: " f"{probability * 100:.2f}%")
+
     print("=====================================\n")
 
-    return result
+    return results
 
 
 # =====================================================
@@ -400,10 +395,6 @@ def recognize_frame(file: UploadFile = File(...)):
     global prediction_locked
     global last_prediction
 
-    # ---------------------------------
-    # VALIDATE IMAGE
-    # ---------------------------------
-
     if not file.content_type or not file.content_type.startswith("image/"):
 
         raise HTTPException(status_code=400, detail="Uploaded file must be an image")
@@ -413,6 +404,7 @@ def recognize_frame(file: UploadFile = File(...)):
         image_bytes = file.file.read()
 
         if not image_bytes:
+
             raise ValueError("Empty image received")
 
         image_array = np.frombuffer(image_bytes, dtype=np.uint8)
@@ -420,6 +412,7 @@ def recognize_frame(file: UploadFile = File(...)):
         frame = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
 
         if frame is None:
+
             raise ValueError("Unable to decode image")
 
         with processing_lock:
@@ -432,15 +425,12 @@ def recognize_frame(file: UploadFile = File(...)):
 
             hand_detected = extractor.hand_detected
 
-            print("HAND DETECTED:", hand_detected)
-
             # ---------------------------------
             # 2. NO HAND DETECTED
             # ---------------------------------
 
             if not hand_detected:
 
-                # No sign currently being recorded
                 if not recording:
 
                     if prediction_locked:
@@ -459,10 +449,7 @@ def recognize_frame(file: UploadFile = File(...)):
                         "prediction": None,
                     }
 
-                # Sign recording is in progress
                 no_hand_counter += 1
-
-                print("No hand frames:", no_hand_counter)
 
                 # Allow temporary detection gaps
                 if no_hand_counter < NO_HAND_LIMIT:
@@ -483,13 +470,12 @@ def recognize_frame(file: UploadFile = File(...)):
                 recording = False
                 no_hand_counter = 0
 
-                # Predict using the complete sign
-                result = predict_completed_sign()
+                results = predict_completed_sign()
 
-                # Clear old sign frames
                 frame_buffer.clear()
+                print(results)
 
-                if result is None:
+                if results is None:
 
                     prediction_locked = False
                     last_prediction = None
@@ -505,7 +491,8 @@ def recognize_frame(file: UploadFile = File(...)):
                 # 4. LOCK PREDICTION
                 # ---------------------------------
 
-                last_prediction = result.copy()
+                last_prediction = results.copy()
+
                 prediction_locked = True
 
                 return {
@@ -531,7 +518,6 @@ def recognize_frame(file: UploadFile = File(...)):
 
                 frame_buffer.clear()
 
-                # Unlock previous prediction
                 prediction_locked = False
                 last_prediction = None
 
@@ -544,8 +530,8 @@ def recognize_frame(file: UploadFile = File(...)):
             if features is None or np.asarray(features).shape != (178,):
 
                 raise ValueError(
-                    f"Expected 178 features, got "
-                    f"{None if features is None else np.asarray(features).shape}"
+                    f"Expected 178 features, "
+                    f"got {None if features is None else np.asarray(features).shape}"
                 )
 
             # ---------------------------------
@@ -554,10 +540,7 @@ def recognize_frame(file: UploadFile = File(...)):
 
             frame_buffer.append(np.asarray(features, dtype=np.float32))
 
-            print(
-                f"Frames recorded: {len(frame_buffer)} | "
-                f"Features shape: {np.asarray(features).shape}"
-            )
+            print(f"Frames recorded: {len(frame_buffer)}")
 
             return {
                 "success": True,
@@ -567,6 +550,7 @@ def recognize_frame(file: UploadFile = File(...)):
             }
 
     except HTTPException:
+
         raise
 
     except Exception as e:

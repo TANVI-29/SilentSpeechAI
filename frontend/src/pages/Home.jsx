@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import Button from '../components/Button.jsx'
+import TrySigns from '../components/Trysigns.jsx'
+import DemoVideo from '../components/demovideo.jsx'
 import ConnectionIllustration from '../components/ConnectionIllustration.jsx'
 import { generateRoomId } from '../utils/roomId.js'
 
@@ -88,6 +90,9 @@ export default function Home() {
           </div>
           <ConnectionIllustration />
         </div>
+
+        <TrySigns />
+        <DemoVideo />
 
         <div className="action-row">
           <div className="action-panel">

@@ -24,14 +24,16 @@ FEATURE_COUNT = 178
 
 
 # =====================================================
-# MEDIAPIPE INITIALIZATION
+# LANDMARK EXTRACTOR
 # =====================================================
 
 
 class LandmarkExtractor:
 
     def __init__(self):
+
         self.hand_detected = False
+        self.timestamp_ms = 0
 
         if not os.path.exists(HAND_MODEL):
             raise FileNotFoundError(HAND_MODEL)
@@ -39,18 +41,14 @@ class LandmarkExtractor:
         if not os.path.exists(POSE_MODEL):
             raise FileNotFoundError(POSE_MODEL)
 
-        base_options_hand = python.BaseOptions(model_asset_path=HAND_MODEL)
-
-        base_options_pose = python.BaseOptions(model_asset_path=POSE_MODEL)
-
         hand_options = vision.HandLandmarkerOptions(
-            base_options=base_options_hand,
+            base_options=python.BaseOptions(model_asset_path=HAND_MODEL),
             running_mode=vision.RunningMode.VIDEO,
             num_hands=2,
         )
 
         pose_options = vision.PoseLandmarkerOptions(
-            base_options=base_options_pose,
+            base_options=python.BaseOptions(model_asset_path=POSE_MODEL),
             running_mode=vision.RunningMode.VIDEO,
             num_poses=1,
         )
@@ -59,9 +57,7 @@ class LandmarkExtractor:
 
         self.pose_detector = vision.PoseLandmarker.create_from_options(pose_options)
 
-        self.timestamp_ms = 0
-
-        print("MediaPipe VIDEO detectors initialized.")
+        print("MediaPipe detectors initialized.")
 
     # =================================================
     # EXTRACT FEATURES
@@ -86,6 +82,7 @@ class LandmarkExtractor:
                 pose_features.extend([lm.x, lm.y, lm.z, lm.visibility])
 
         else:
+
             pose_features = [0.0] * 52
 
         # -------------------------
@@ -102,6 +99,7 @@ class LandmarkExtractor:
             hand_features = []
 
             for lm in hand:
+
                 hand_features.extend([lm.x, lm.y, lm.z])
 
             if label == "Left":
@@ -111,19 +109,20 @@ class LandmarkExtractor:
                 right_hand = hand_features
 
         # -------------------------
-        # COMBINE
+        # COMBINE FEATURES
         # -------------------------
 
         features = np.array(pose_features + left_hand + right_hand, dtype=np.float32)
 
         if features.shape != (FEATURE_COUNT,):
+
             raise ValueError(f"Expected 178 features, got {features.shape}")
 
         return features
 
     # =================================================
     # NORMALIZATION
-    # Same as training notebook
+    # SAME AS COLAB
     # =================================================
 
     @staticmethod
@@ -133,23 +132,28 @@ class LandmarkExtractor:
 
         for frame in normalized:
 
+            # Left and right shoulder coordinates
             left_shoulder = frame[4:7]
             right_shoulder = frame[8:11]
 
+            # Shoulder visibility
             left_visibility = frame[7]
             right_visibility = frame[11]
 
+            # Skip if shoulders are not reliably detected
             if left_visibility < 0.5 or right_visibility < 0.5:
                 continue
 
+            # Shoulder center
             shoulder_center = (left_shoulder + right_shoulder) / 2
 
+            # Shoulder width
             shoulder_width = np.linalg.norm(left_shoulder - right_shoulder)
 
             if shoulder_width < 1e-6:
                 continue
 
-            # Normalize pose
+            # Normalize pose coordinates
             for i in range(13):
 
                 start = i * 4
@@ -161,7 +165,7 @@ class LandmarkExtractor:
                     frame[start : start + 3] - shoulder_center
                 ) / shoulder_width
 
-            # Normalize hands
+            # Normalize left and right hand coordinates
             for hand_start in [52, 115]:
 
                 hand = frame[hand_start : hand_start + 63]
@@ -185,6 +189,7 @@ class LandmarkExtractor:
     def process_frame(self, frame):
 
         if frame is None or frame.size == 0:
+
             raise ValueError("Invalid webcam frame")
 
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -199,6 +204,7 @@ class LandmarkExtractor:
         pose_result = self.pose_detector.detect_for_video(mp_image, self.timestamp_ms)
 
         hand_result = self.hand_detector.detect_for_video(mp_image, self.timestamp_ms)
+
         self.hand_detected = len(hand_result.hand_landmarks) > 0
 
         features = self.extract_features(pose_result, hand_result)
