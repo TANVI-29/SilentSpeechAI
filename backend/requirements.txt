@@ -67,10 +67,13 @@
 fastapi
 uvicorn[standard]
 
-tensorflow==2.15.1
+
 mediapipe==0.10.21
 
 numpy==1.26.4
 opencv-contrib-python==4.10.0.84
 protobuf==4.25.3
 ml-dtypes==0.3.2
+
+tensorflow==2.22.0rc0
+keras-nightly==3.16.0.dev2026102504
